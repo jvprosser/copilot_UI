@@ -130,5 +130,6 @@ export interface ActionRequest {
 export interface ActionResponse {
   status: string;
   artifact: string;
+  artifact_content?: string | null;
   chat_response?: ChatResponse | null;
 }

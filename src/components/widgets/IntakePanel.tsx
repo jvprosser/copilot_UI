@@ -20,6 +20,9 @@ export function IntakePanel() {
   const submitIntake = useSessionStore((state) => state.submitIntake);
   const openCotModal = useSessionStore((state) => state.openCotModal);
   const resetSession = useSessionStore((state) => state.resetSession);
+  const activeContent = useSessionStore((state) => state.activeContent);
+  const isInspectorOpen = useSessionStore((state) => state.isInspectorOpen);
+  const toggleInspector = useSessionStore((state) => state.toggleInspector);
   const [text, setText] = useState("");
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -93,6 +96,18 @@ export function IntakePanel() {
           onClick={resetSession}
         >
           Reset
+        </button>
+        <button
+          type="button"
+          className={`rounded border px-3 py-1 text-sm disabled:opacity-50 ${
+            isInspectorOpen
+              ? "border-slate-800 bg-slate-800 text-white"
+              : "border-slate-300"
+          }`}
+          disabled={activeContent === null}
+          onClick={toggleInspector}
+        >
+          Session Graph
         </button>
       </form>
       {intakeSummaryText !== null ? (

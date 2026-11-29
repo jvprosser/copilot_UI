@@ -1,11 +1,35 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef } from "react";
 import { CheckItem, LaneMessage, RoutingDirective } from "@/types/api-contract";
 import { useSessionStore } from "@/store/sessionStore";
 
 const EMPTY_TRANSCRIPT: LaneMessage[] = [];
 const EMPTY_CHECKS: CheckItem[] = [];
+const EMPTY_ARTIFACTS: { name: string; content: string }[] = [];
+const CHECKS_SENTENCE = /Checks:([\s\S]*?)\./;
+
+export function visibleMessageText(text: string): string {
+  const match = CHECKS_SENTENCE.exec(text);
+  if (!match || match.index === undefined) return text;
+  const body = match[1] ?? "";
+  const kept = body
+    .split(";")
+    .map((item) => item.trim())
+    .filter(
+      (item) =>
+        item.length > 0 &&
+        !item.endsWith("(did_not_apply)") &&
+        !item.endsWith("(skipped)"),
+    );
+  const before = text.slice(0, match.index).replace(/\s+$/, "");
+  const after = text.slice(match.index + match[0].length);
+  if (kept.length === 0) {
+    return `${before}${after}`.trim();
+  }
+  const rebuilt = `Checks: ${kept.join("; ")}.`;
+  return `${before}${before ? " " : ""}${rebuilt}${after}`.trim();
+}
 
 export interface LanePanelProps {
   directive: RoutingDirective;
@@ -32,14 +56,15 @@ export function LanePanel({ directive, fullHeight = false }: LanePanelProps) {
   const allChecks = useSessionStore(
     (state) => state.activeContent?.checks ?? EMPTY_CHECKS,
   );
-  const [showOtherChecks, setShowOtherChecks] = useState(false);
+  const artifacts = useSessionStore(
+    (state) => state.artifactsByLane[directive.lane] ?? EMPTY_ARTIFACTS,
+  );
   const transcriptRef = useRef<HTMLDivElement>(null);
   const checksHaveLane = allChecks.some((item) => item.lane != null);
   const laneChecks = checksHaveLane
     ? allChecks.filter((item) => item.lane === directive.lane)
     : allChecks;
   const assignedChecks = laneChecks.filter((item) => item.status === "assigned");
-  const otherChecks = laneChecks.filter((item) => item.status !== "assigned");
 
   useEffect(() => {
     const node = transcriptRef.current;
@@ -103,24 +128,15 @@ export function LanePanel({ directive, fullHeight = false }: LanePanelProps) {
           Playbook checks
         </summary>
         <div className="mt-2 space-y-2">
-          {assignedChecks.map((item) => (
-            <CheckRow key={item.probe_id} item={item} highlighted />
-          ))}
-          {otherChecks.length > 0 ? (
-            <button
-              type="button"
-              className="text-xs font-medium text-slate-700"
-              onClick={() => setShowOtherChecks((open) => !open)}
-            >
-              {showOtherChecks ? "Hide" : "Show"} did not apply and skipped (
-              {otherChecks.length})
-            </button>
-          ) : null}
-          {showOtherChecks
-            ? otherChecks.map((item) => (
-                <CheckRow key={item.probe_id} item={item} highlighted={false} />
-              ))
-            : null}
+          {assignedChecks.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No assigned checks for this lane.
+            </p>
+          ) : (
+            assignedChecks.map((item) => (
+              <CheckRow key={item.probe_id} item={item} highlighted />
+            ))
+          )}
         </div>
       </details>
       <div
@@ -130,12 +146,24 @@ export function LanePanel({ directive, fullHeight = false }: LanePanelProps) {
         {transcript.map((message, index) => (
           <article key={`${message.timestamp}-${index}`} className="text-sm">
             <div className="text-xs text-slate-500">
-              {message.role}
-              {message.agent_role ? ` · ${message.agent_role}` : ""} ·{" "}
-              {message.timestamp}
+              {transcriptHeading(message)} · {message.timestamp}
             </div>
-            <p className="whitespace-pre-wrap text-slate-800">{message.text}</p>
+            <MessageBody
+              text={
+                message.role === "assistant"
+                  ? visibleMessageText(message.text)
+                  : message.text
+              }
+            />
           </article>
+        ))}
+        {artifacts.map((artifact, index) => (
+          <pre
+            key={`${artifact.name}-${index}`}
+            className="my-1 overflow-x-auto whitespace-pre-wrap rounded border border-slate-200 bg-slate-50 p-3 font-mono text-xs"
+          >
+            {artifact.content}
+          </pre>
         ))}
       </div>
       {showActions ? (
@@ -157,7 +185,7 @@ export function LanePanel({ directive, fullHeight = false }: LanePanelProps) {
               type="button"
               className="rounded bg-slate-800 px-2 py-1 text-xs text-white disabled:opacity-50"
               disabled={isSubmitting}
-              onClick={() => void executeToolAction(invocation)}
+              onClick={() => void executeToolAction(invocation, directive.lane)}
             >
               {invocation.label ?? invocation.intent}
             </button>
@@ -182,6 +210,57 @@ export function LanePanel({ directive, fullHeight = false }: LanePanelProps) {
       </form>
     </section>
   );
+}
+
+function MessageBody({ text }: { text: string }) {
+  return (
+    <div className="whitespace-pre-wrap text-slate-800">
+      {messageParts(text).map((part, index) =>
+        part.kind === "code" ? (
+          <pre
+            key={index}
+            className="my-1 overflow-x-auto whitespace-pre-wrap rounded border border-slate-200 bg-slate-50 p-3 font-mono text-xs"
+          >
+            {part.value}
+          </pre>
+        ) : (
+          <span key={index}>{part.value}</span>
+        ),
+      )}
+    </div>
+  );
+}
+
+function messageParts(
+  text: string,
+): Array<{ kind: "text" | "code"; value: string }> {
+  const parts: Array<{ kind: "text" | "code"; value: string }> = [];
+  const pattern = /```[^\n]*\n?([\s\S]*?)```/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > last) {
+      parts.push({ kind: "text", value: text.slice(last, index) });
+    }
+    parts.push({ kind: "code", value: match[1] ?? "" });
+    last = index + match[0].length;
+  }
+  if (last < text.length) {
+    parts.push({ kind: "text", value: text.slice(last) });
+  }
+  if (parts.length === 0) {
+    parts.push({ kind: "text", value: text });
+  }
+  return parts;
+}
+
+function transcriptHeading(message: LaneMessage): string {
+  const role = message.agent_role?.trim() ?? "";
+  if (role.length > 0 && role.toLowerCase() !== "null") {
+    return `${message.role} · ${role}`;
+  }
+  if (message.role === "assistant") return `${message.role} · System`;
+  return message.role;
 }
 
 function CheckRow({

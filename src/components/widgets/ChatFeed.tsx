@@ -3,7 +3,7 @@
 import { RoutingDirective } from "@/types/api-contract";
 import { useSessionStore } from "@/store/sessionStore";
 import { IntakePanel } from "@/components/widgets/IntakePanel";
-import { LanePanel } from "@/components/widgets/LanePanel";
+import { LanePanel, visibleMessageText } from "@/components/widgets/LanePanel";
 
 const EMPTY_DIRECTIVES: RoutingDirective[] = [];
 
@@ -14,6 +14,19 @@ export function ChatFeed() {
   const directives = useSessionStore(
     (state) => state.activeContent?.routing_directives ?? EMPTY_DIRECTIVES,
   );
+  const activeLane = useSessionStore((state) => state.activeMeta?.active_lane);
+  const hiddenTranscript = useSessionStore((state) =>
+    activeLane ? state.transcriptsByLane[activeLane] : undefined,
+  );
+  const speakingHidden =
+    activeLane != null &&
+    activeLane.length > 0 &&
+    !directives.some((directive) => directive.lane === activeLane);
+  const hiddenReply = speakingHidden
+    ? [...(hiddenTranscript ?? [])]
+        .reverse()
+        .find((message) => message.role === "assistant")
+    : undefined;
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -35,6 +48,18 @@ export function ChatFeed() {
           >
             Dismiss
           </button>
+        </div>
+      ) : null}
+      {speakingHidden && activeLane ? (
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-800">
+          <p>
+            Speaking lane: {activeLane} (hidden while blocking gate is active)
+          </p>
+          {hiddenReply ? (
+            <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+              {visibleMessageText(hiddenReply.text)}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto p-4">

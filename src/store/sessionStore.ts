@@ -41,6 +41,11 @@ export interface ActionToast {
   artifact?: string;
 }
 
+export interface LaneArtifact {
+  name: string;
+  content: string;
+}
+
 export interface SessionState {
   packId: PackId;
   dialectOverride: SqlDialect | null;
@@ -56,6 +61,8 @@ export interface SessionState {
   transcriptsByLane: Record<string, LaneMessage[]>;
   cotByLane: Record<string, CotModalData>;
   draftsByLane: Record<string, string>;
+  artifactsByLane: Record<string, LaneArtifact[]>;
+  isInspectorOpen: boolean;
   laneNotice: LaneNotice | null;
 
   activeCotModalData: CotModalData | null;
@@ -68,7 +75,10 @@ export interface SessionState {
   setLaneDraft: (lane: string, text: string) => void;
   submitIntake: (userText: string) => Promise<void>;
   submitLaneMessage: (lane: string, userText: string) => Promise<void>;
-  executeToolAction: (invocation: ToolInvocation) => Promise<void>;
+  executeToolAction: (invocation: ToolInvocation, lane: string) => Promise<void>;
+  openInspector: () => void;
+  closeInspector: () => void;
+  toggleInspector: () => void;
   submitFormAction: (
     form: PendingForm,
     values: Record<string, unknown>,
@@ -186,6 +196,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   transcriptsByLane: {},
   cotByLane: {},
   draftsByLane: {},
+  artifactsByLane: {},
+  isInspectorOpen: false,
   laneNotice: null,
   activeCotModalData: null,
   isSubmitting: false,
@@ -204,6 +216,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       transcriptsByLane: {},
       cotByLane: {},
       draftsByLane: {},
+      artifactsByLane: {},
+      isInspectorOpen: false,
       laneNotice: null,
       error: null,
       actionToast: null,
@@ -241,6 +255,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           transcriptsByLane: stored.transcriptsByLane,
           cotByLane: stored.cotByLane,
           draftsByLane: {},
+          artifactsByLane: {},
           laneNotice: null,
           activeMeta: response.meta,
           activeLayout: response.layout,
@@ -351,26 +366,39 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
   },
 
-  executeToolAction: async (invocation) => {
+  executeToolAction: async (invocation, lane) => {
     if (get().isSubmitting) return;
     set({ isSubmitting: true, error: null });
     try {
       const response = await postAction({
         intent: invocation.intent,
         pack_id: get().packId,
+        lane,
         payload: invocation.payload,
       });
       const message = response.artifact
         ? `Saved ${response.artifact}`
         : "Action completed.";
-      set({
-        actionToast: {
-          id: `${Date.now()}`,
-          intent: invocation.intent,
-          status: "success",
-          message,
-          artifact: response.artifact,
-        },
+      const content = response.artifact_content;
+      set((state) => {
+        const artifactsByLane = { ...state.artifactsByLane };
+        if (typeof content === "string" && content.length > 0) {
+          const current = artifactsByLane[lane] ?? [];
+          artifactsByLane[lane] = [
+            ...current,
+            { name: response.artifact || "Document", content },
+          ];
+        }
+        return {
+          artifactsByLane,
+          actionToast: {
+            id: `${Date.now()}`,
+            intent: invocation.intent,
+            status: "success",
+            message,
+            artifact: response.artifact,
+          },
+        };
       });
     } catch (err: unknown) {
       const message = formatError(err);
@@ -388,6 +416,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
   },
 
+  openInspector: () => set({ isInspectorOpen: true }),
+  closeInspector: () => set({ isInspectorOpen: false }),
+  toggleInspector: () => set({ isInspectorOpen: !get().isInspectorOpen }),
   openCotModal: (data) => set({ activeCotModalData: data }),
   closeCotModal: () => set({ activeCotModalData: null }),
   clearLaneNotice: () => set({ laneNotice: null }),
@@ -404,6 +435,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       transcriptsByLane: {},
       cotByLane: {},
       draftsByLane: {},
+      artifactsByLane: {},
+      isInspectorOpen: false,
       laneNotice: null,
       activeCotModalData: null,
       error: null,

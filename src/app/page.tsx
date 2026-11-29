@@ -1,6 +1,7 @@
 "use client";
 
 import { CotDialog } from "@/components/layout/CotDialog";
+import { SessionGraphDialog } from "@/components/layout/SessionGraphDialog";
 import { SplitPane } from "@/components/layout/SplitPane";
 import { TileGrid } from "@/components/layout/TileGrid";
 import { useSessionStore } from "@/store/sessionStore";
@@ -13,6 +14,7 @@ export default function HomePage() {
   return (
     <>
       {template === "tile_grid" ? <TileGrid /> : <SplitPane />}
+      <SessionGraphDialog />
       <CotDialog />
       {actionToast ? (
         <div className="fixed bottom-4 right-4 z-40 w-80 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">

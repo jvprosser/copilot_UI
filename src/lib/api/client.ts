@@ -106,7 +106,11 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function postJson<T>(
+  path: string,
+  body: unknown,
+  fallbackMessage?: (status: number) => string,
+): Promise<T> {
   const apiBase = await resolveApiBase();
   const response = await fetch(`${apiBase}${path}`, {
     method: "POST",
@@ -118,7 +122,8 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     const detail = detailFrom(parsed);
     const message = extractErrorMessage(
       detail,
-      response.statusText || "Request failed",
+      fallbackMessage?.(response.status) ??
+        (response.statusText || "Request failed"),
     );
     throw new ApiClientError(message, response.status, detail);
   }
@@ -145,5 +150,9 @@ function buildActionBody(payload: ActionRequest): Record<string, unknown> {
 export async function postAction(
   payload: ActionRequest,
 ): Promise<ActionResponse> {
-  return postJson<ActionResponse>("/api/v1/action", buildActionBody(payload));
+  return postJson<ActionResponse>(
+    "/api/v1/action",
+    buildActionBody(payload),
+    (status) => `Action failed (${status})`,
+  );
 }
