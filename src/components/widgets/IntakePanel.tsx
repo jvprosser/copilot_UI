@@ -15,10 +15,8 @@ export function IntakePanel() {
   const setDialectOverride = useSessionStore((state) => state.setDialectOverride);
   const entityId = useSessionStore((state) => state.activeMeta?.entity_id);
   const intakeSummaryText = useSessionStore((state) => state.intakeSummaryText);
-  const intakeCot = useSessionStore((state) => state.intakeCot);
   const isSubmitting = useSessionStore((state) => state.isSubmitting);
   const submitIntake = useSessionStore((state) => state.submitIntake);
-  const openCotModal = useSessionStore((state) => state.openCotModal);
   const resetSession = useSessionStore((state) => state.resetSession);
   const activeContent = useSessionStore((state) => state.activeContent);
   const isInspectorOpen = useSessionStore((state) => state.isInspectorOpen);
@@ -110,21 +108,8 @@ export function IntakePanel() {
           Session Graph
         </button>
       </form>
-      {intakeSummaryText !== null ? (
-        <div className="mt-2 flex items-start gap-2">
-          <p className="line-clamp-2 flex-1 text-sm text-slate-800">
-            {intakeSummaryText}
-          </p>
-          {intakeCot ? (
-            <button
-              type="button"
-              className="shrink-0 rounded border border-slate-300 px-2 py-0.5 text-xs"
-              onClick={() => openCotModal(intakeCot)}
-            >
-              CoT
-            </button>
-          ) : null}
-        </div>
+      {entityId == null && intakeSummaryText !== null ? (
+        <p className="mt-2 text-sm text-slate-800">{intakeSummaryText}</p>
       ) : null}
     </div>
   );
