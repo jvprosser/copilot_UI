@@ -1,25 +1,34 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useSessionStore } from "@/store/sessionStore";
 
 type InspectorTab = "graph" | "view";
 
+const EMPTY_RECORD: Record<string, unknown> = {};
+
 export function SessionGraphDialog() {
   const isOpen = useSessionStore((state) => state.isInspectorOpen);
   const closeInspector = useSessionStore((state) => state.closeInspector);
-  const sessionGraph = useSessionStore(
-    (state) => state.activeContent?.session_graph,
-  );
-  const viewData = useSessionStore((state) => state.activeContent?.view_data);
+  const activeContent = useSessionStore((state) => state.activeContent);
   const [tab, setTab] = useState<InspectorTab>("graph");
 
-  if (!isOpen || sessionGraph === undefined || viewData === undefined) {
-    return null;
-  }
+  if (!isOpen || activeContent == null) return null;
 
-  return (
-    <div className="fixed top-24 right-4 z-30 flex max-h-[75vh] w-[34rem] max-w-[92vw] flex-col rounded-lg border border-slate-200 bg-white shadow-xl">
+  const sessionGraph = isRecord(activeContent.session_graph)
+    ? activeContent.session_graph
+    : EMPTY_RECORD;
+  const viewData = isRecord(activeContent.view_data)
+    ? activeContent.view_data
+    : EMPTY_RECORD;
+
+  const panel = (
+    <div
+      className="pointer-events-auto fixed top-24 right-4 z-30 flex h-[min(70vh,36rem)] w-[34rem] max-w-[92vw] flex-col rounded-lg border border-slate-200 bg-white shadow-xl"
+      role="dialog"
+      aria-label="Session graph"
+    >
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2">
         <TabButton
           label="Session Graph"
@@ -50,6 +59,12 @@ export function SessionGraphDialog() {
       </div>
     </div>
   );
+
+  return createPortal(panel, document.body);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function TabButton({
@@ -78,6 +93,11 @@ function SessionGraphRows({ graph }: { graph: Record<string, unknown> }) {
   const rows = Object.entries(graph).filter(
     ([, value]) => !isRedundantContainer(value, graph),
   );
+  if (rows.length === 0) {
+    return (
+      <p className="text-xs text-slate-500">No session graph fields are available.</p>
+    );
+  }
   return (
     <div>
       {rows.map(([key, value]) => {
