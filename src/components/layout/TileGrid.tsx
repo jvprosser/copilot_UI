@@ -27,14 +27,14 @@ export function TileGrid() {
 
   if (!showForm) {
     return (
-      <div className="flex h-screen w-full flex-col overflow-hidden">
+      <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-100">
         <ChatFeed />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
+    <div className="flex h-screen w-full overflow-hidden bg-slate-100">
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <ChatFeed />
       </div>
