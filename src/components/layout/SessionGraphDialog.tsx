@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { createPortal } from "react-dom";
+import { CSSProperties, useState } from "react";
 import { useSessionStore } from "@/store/sessionStore";
 
 type InspectorTab = "graph" | "view";
@@ -23,12 +22,8 @@ export function SessionGraphDialog() {
     ? activeContent.view_data
     : EMPTY_RECORD;
 
-  const panel = (
-    <div
-      className="pointer-events-auto fixed top-24 right-4 z-30 flex h-[min(70vh,36rem)] w-[34rem] max-w-[92vw] flex-col rounded-lg border border-slate-200 bg-white shadow-xl"
-      role="dialog"
-      aria-label="Session graph"
-    >
+  return (
+    <div role="dialog" aria-label="Session graph" style={panelStyle}>
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2">
         <TabButton
           label="Session Graph"
@@ -59,9 +54,25 @@ export function SessionGraphDialog() {
       </div>
     </div>
   );
-
-  return createPortal(panel, document.body);
 }
+
+const panelStyle: CSSProperties = {
+  position: "absolute",
+  top: "4.75rem",
+  right: "1rem",
+  bottom: "1rem",
+  zIndex: 30,
+  display: "flex",
+  flexDirection: "column",
+  width: "min(34rem, calc(100% - 2rem))",
+  backgroundColor: "#ffffff",
+  color: "#0f172a",
+  border: "1px solid #cbd5e1",
+  borderRadius: "0.5rem",
+  boxShadow: "0 12px 40px rgb(15 23 42 / 0.28)",
+  overflow: "hidden",
+  pointerEvents: "auto",
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

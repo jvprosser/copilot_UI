@@ -12,7 +12,7 @@ export function SplitPane() {
   const widgetKey = widgets[0];
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-100">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-slate-100">
       {widgetKey ? <WidgetRenderer widgetKey={widgetKey} /> : null}
     </div>
   );

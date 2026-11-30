@@ -12,7 +12,7 @@ export default function HomePage() {
   const clearActionToast = useSessionStore((state) => state.clearActionToast);
 
   return (
-    <>
+    <div className="relative h-screen w-full overflow-hidden">
       {template === "tile_grid" ? <TileGrid /> : <SplitPane />}
       <SessionGraphDialog />
       <CotDialog />
@@ -35,6 +35,6 @@ export default function HomePage() {
           </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
